@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -80,10 +81,16 @@ class _AddHouseScreenState extends State<AddHouseScreen> {
         } catch (storageError) {
           debugPrint('Storage error: $storageError');
           quotaExceeded = true;
-          // Fallback property placeholder image so the house saves cleanly
-          houseImageUrls.add(
-            'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800&auto=format&fit=crop&q=60',
-          );
+          // Retain the user's actual picked photo via Base64 data URL
+          if (image['fileBytes'] != null) {
+            final b64 =
+                'data:image/jpeg;base64,${base64Encode(image['fileBytes'])}';
+            houseImageUrls.add(b64);
+          } else {
+            houseImageUrls.add(
+              'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800&auto=format&fit=crop&q=60',
+            );
+          }
         }
       }
 
@@ -103,16 +110,16 @@ class _AddHouseScreenState extends State<AddHouseScreen> {
             SnackBar(
               content: Row(
                 children: const [
-                  Icon(Icons.info_outline, color: Colors.white),
+                  Icon(Icons.check_circle_outline, color: Colors.white),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'House saved! (Firebase Storage free quota is exceeded on this project, so a placeholder photo was used)',
+                      'House saved with your property photo! (To enable cloud storage, publish rules in Firebase Storage Console)',
                     ),
                   ),
                 ],
               ),
-              backgroundColor: AppColors.accentAmber,
+              backgroundColor: AppColors.accentTeal,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 5),
             ),

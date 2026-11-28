@@ -404,12 +404,12 @@ class _ManageTenantsScreenState extends State<ManageTenantsScreen> {
                 ),
                 onPressed: () {
                   final msg = '''
-🔑 *TenantFlow Portal Access*
+ðŸ”‘ *TenantFlow Portal Access*
 Hello $tenantName!
 Here are your login credentials to access your tenant portal, rent payment receipts, and HRA certificates:
 
-👤 *Username*: $userId
-🔒 *Password*: $passWord
+ðŸ‘¤ *Username*: $userId
+ðŸ”’ *Password*: $passWord
 
 Log in directly using the Tenant tab at TenantFlow.''';
                   Clipboard.setData(ClipboardData(text: msg));
@@ -440,30 +440,127 @@ Log in directly using the Tenant tab at TenantFlow.''';
     );
   }
 
-  /// Request payment from a tenant
-  Future<void> _requestPayment(String tenantId, String flatId) async {
-    final amountController = TextEditingController();
-    final now = DateTime.now();
+  /// Edit Resident Details & Login Credentials
+  Future<void> _editTenant(DocumentSnapshot tenant) async {
+    final data = tenant.data() as Map<String, dynamic>? ?? {};
+    final creds = data['credentials'] as Map<String, dynamic>? ?? {};
+
+    final nameController = TextEditingController(text: data['name'] ?? '');
+    final emailController = TextEditingController(text: data['email'] ?? '');
+    final phoneController = TextEditingController(text: data['phone'] ?? '');
+    final usernameController =
+        TextEditingController(text: creds['username']?.toString() ?? '');
+    final passwordController =
+        TextEditingController(text: creds['password']?.toString() ?? '');
 
     await showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Request Payment'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
             children: [
-              TextField(
-                controller: amountController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Amount (₹)'),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.edit_rounded,
+                    color: AppColors.primary, size: 22),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Month: ${now.month}/${now.year}',
-                style: const TextStyle(fontSize: 16),
+              const SizedBox(width: 12),
+              const Text(
+                'Edit Resident Profile',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
             ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 360, maxWidth: 460),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Update resident personal information and portal login credentials.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Resident Full Name',
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: 'Email Address',
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'Phone Number',
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Portal Login Credentials',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: usernameController,
+                    decoration: InputDecoration(
+                      labelText: 'Login Username',
+                      helperText:
+                          'Tenant can log in using this username or email',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordController,
+                    decoration: InputDecoration(
+                      labelText: 'Login Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           actions: [
             TextButton(
@@ -472,56 +569,74 @@ Log in directly using the Tenant tab at TenantFlow.''';
             ),
             ElevatedButton(
               onPressed: () async {
-                final amount = double.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0) {
+                final name = nameController.text.trim();
+                final email = emailController.text.trim();
+                final phone = phoneController.text.trim();
+                final username = usernameController.text.trim();
+                final password = passwordController.text.trim();
+
+                if (name.isNotEmpty && email.isNotEmpty && phone.isNotEmpty) {
+                  try {
+                    await FirebaseFirestore.instance
+                        .collection('tenants')
+                        .doc(tenant.id)
+                        .update({
+                      'name': name,
+                      'email': email,
+                      'phone': phone,
+                      'credentials': {
+                        'username': username,
+                        'password': password,
+                      },
+                      'updatedAt': FieldValue.serverTimestamp(),
+                    });
+
+                    if (mounted) {
+                      Navigator.pop(context);
+                      _fetchTenants();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded,
+                                  color: Colors.white),
+                              const SizedBox(width: 10),
+                              Text('Resident "$name" updated successfully!'),
+                            ],
+                          ),
+                          backgroundColor: AppColors.accentTeal,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Failed to update tenant: $e')),
+                      );
+                    }
+                  }
+                } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                        content: Text('Please enter a valid amount')),
+                        content: Text('Please fill in name, email, and phone')),
                   );
-                  return;
                 }
-
-                final paymentId =
-                    DateTime.now().millisecondsSinceEpoch.toString();
-
-                // Add a payment entry in the tenant's subcollection
-                await FirebaseFirestore.instance
-                    .collection('tenants')
-                    .doc(tenantId)
-                    .collection('payments')
-                    .doc(paymentId)
-                    .set({
-                  'amount': amount,
-                  'paymentId': paymentId,
-                  'month': '${now.month}/${now.year}',
-                  'status': 'Pending',
-                  'requestedBy': FirebaseAuth.instance.currentUser!.uid,
-                  'flatId': flatId,
-                  'createdAt': FieldValue.serverTimestamp(),
-                });
-
-                Navigator.pop(context);
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Payment requested successfully')),
-                );
               },
-              child: const Text('Request'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text('Save Changes'),
             ),
           ],
         );
       },
-    );
-  }
-
-  /// View payment history for a tenant
-  void _viewPaymentHistory(String tenantId) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PaymentHistoryScreen(tenantId: tenantId),
-      ),
     );
   }
 
@@ -595,13 +710,27 @@ Log in directly using the Tenant tab at TenantFlow.''';
 
     if (confirm == true) {
       try {
-        if (isAssigned && flatId != null && houseId != null) {
-          await FirebaseFirestore.instance
-              .collection('houses')
-              .doc(houseId)
-              .collection('flats')
-              .doc(flatId)
-              .update({'isOccupied': false, 'tenantId': null});
+        if (FirebaseAuth.instance.currentUser == null) {
+          try {
+            await FirebaseAuth.instance.signInAnonymously();
+          } catch (_) {}
+        }
+
+        if (isAssigned &&
+            flatId != null &&
+            houseId != null &&
+            houseId.toString().isNotEmpty &&
+            flatId.toString().isNotEmpty) {
+          try {
+            await FirebaseFirestore.instance
+                .collection('houses')
+                .doc(houseId.toString())
+                .collection('flats')
+                .doc(flatId.toString())
+                .update({'isOccupied': false, 'tenantId': null});
+          } catch (flatErr) {
+            debugPrint('Note: Linked flat unassignment skipped: $flatErr');
+          }
         }
 
         await FirebaseFirestore.instance
@@ -629,7 +758,10 @@ Log in directly using the Tenant tab at TenantFlow.''';
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to delete tenant: $e')),
+            SnackBar(
+              content: Text('Failed to delete tenant: $e'),
+              backgroundColor: AppColors.accentRose,
+            ),
           );
         }
       }
@@ -786,7 +918,7 @@ Log in directly using the Tenant tab at TenantFlow.''';
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '$email • $phone',
+                                            '$email â€¢ $phone',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textMuted,
@@ -848,7 +980,7 @@ Log in directly using the Tenant tab at TenantFlow.''';
                                                                 .circular(8),
                                                       ),
                                                       child: Text(
-                                                        '🏠 $houseName • Flat $flatNum',
+                                                        'ðŸ  $houseName â€¢ Flat $flatNum',
                                                         style: const TextStyle(
                                                           fontSize: 11,
                                                           fontWeight:
@@ -874,7 +1006,7 @@ Log in directly using the Tenant tab at TenantFlow.''';
                                                     BorderRadius.circular(8),
                                               ),
                                               child: const Text(
-                                                '⚠️ Flat: Unassigned',
+                                                'âš ï¸ Flat: Unassigned',
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
@@ -952,33 +1084,9 @@ Log in directly using the Tenant tab at TenantFlow.''';
                                               fontWeight: FontWeight.w700)),
                                     ),
 
-                                    // Request Payment
-                                    if (isAssigned)
-                                      ElevatedButton.icon(
-                                        onPressed: () => _requestPayment(
-                                          tenant.id,
-                                          data['flatId'] ?? '',
-                                        ),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.primary,
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 8),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                        ),
-                                        icon: const Icon(Icons.payments_rounded,
-                                            size: 15),
-                                        label: const Text('Request Rent',
-                                            style: TextStyle(fontSize: 12)),
-                                      ),
-
-                                    // Payment History & HRA
+                                    // Edit Resident Button
                                     OutlinedButton.icon(
-                                      onPressed: () =>
-                                          _viewPaymentHistory(tenant.id),
+                                      onPressed: () => _editTenant(tenant),
                                       style: OutlinedButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 12, vertical: 8),
@@ -987,11 +1095,12 @@ Log in directly using the Tenant tab at TenantFlow.''';
                                               BorderRadius.circular(8),
                                         ),
                                       ),
-                                      icon: const Icon(
-                                          Icons.receipt_long_rounded,
+                                      icon: const Icon(Icons.edit_outlined,
                                           size: 15),
-                                      label: const Text('Payment & HRA',
-                                          style: TextStyle(fontSize: 12)),
+                                      label: const Text('Edit',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700)),
                                     ),
 
                                     // Delete Tenant Button
@@ -1290,7 +1399,7 @@ Log in directly using the Tenant tab at TenantFlow.''';
                               flat.data() as Map<String, dynamic>? ?? {};
                           final numStr = data['flatNumber'] ?? 'Flat';
                           final rent = data['rent'] != null
-                              ? ' (₹${data['rent']}/mo)'
+                              ? ' (â‚¹${data['rent']}/mo)'
                               : '';
                           return DropdownMenuItem(
                             value: flat.id,

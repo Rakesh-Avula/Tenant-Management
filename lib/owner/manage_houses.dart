@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -99,17 +100,6 @@ class _ManageHousesScreenState extends State<ManageHousesScreen> {
           },
         ),
         title: const Text('Manage Properties'),
-        actions: [
-          ElevatedButton.icon(
-            onPressed: () => context.go('/add-house'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            ),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add House'),
-          ),
-          const SizedBox(width: 16),
-        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(color: AppColors.border, height: 1),
@@ -206,17 +196,9 @@ class _ManageHousesScreenState extends State<ManageHousesScreen> {
                                 // Thumbnail or Icon
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
-                                  child: images.isNotEmpty
-                                      ? Image.network(
-                                          images.first,
-                                          width: 80,
-                                          height: 80,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error,
-                                                  stackTrace) =>
-                                              _buildPlaceholderThumb(),
-                                        )
-                                      : _buildPlaceholderThumb(),
+                                  child: _buildPropertyThumbnail(
+                                    images.isNotEmpty ? images.first : null,
+                                  ),
                                 ),
                                 const SizedBox(width: 16),
 
@@ -346,6 +328,31 @@ class _ManageHousesScreenState extends State<ManageHousesScreen> {
     );
   }
 
+  Widget _buildPropertyThumbnail(String? url) {
+    if (url == null || url.isEmpty) return _buildPlaceholderThumb();
+    if (url.startsWith('data:image')) {
+      try {
+        final b64 = url.split(',').last;
+        return Image.memory(
+          base64Decode(b64),
+          width: 80,
+          height: 80,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildPlaceholderThumb(),
+        );
+      } catch (_) {
+        return _buildPlaceholderThumb();
+      }
+    }
+    return Image.network(
+      url,
+      width: 80,
+      height: 80,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _buildPlaceholderThumb(),
+    );
+  }
+
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
@@ -376,15 +383,9 @@ class _ManageHousesScreenState extends State<ManageHousesScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Add your first property to start organizing flats and assigning tenants.',
+              'Properties created via "Add Property" in the Management Hub will appear here.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => context.go('/add-house'),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add House'),
             ),
           ],
         ),
