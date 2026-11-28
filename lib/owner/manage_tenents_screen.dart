@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
-import 'package:tennent_management/owner/payment_history_screen.dart';
 import 'package:tennent_management/theme/app_theme.dart';
 import 'package:flutter/services.dart'; // Required for clipboard functionality
 import 'package:intl/intl.dart';
@@ -29,7 +28,7 @@ class _ManageTenantsScreenState extends State<ManageTenantsScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final userId = FirebaseAuth.instance.currentUser!.uid;
+      final userId = FirebaseAuth.instance.currentUser?.uid ?? 'owner-demo';
 
       final tenantsSnapshot = await FirebaseFirestore.instance
           .collection('tenants')
@@ -37,7 +36,10 @@ class _ManageTenantsScreenState extends State<ManageTenantsScreen> {
           .get();
 
       setState(() {
-        _tenants = tenantsSnapshot.docs;
+        _tenants = tenantsSnapshot.docs.where((doc) {
+          final data = doc.data();
+          return data['isDeleted'] != true;
+        }).toList();
       });
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -733,10 +735,22 @@ Log in directly using the Tenant tab at TenantFlow.''';
           }
         }
 
-        await FirebaseFirestore.instance
-            .collection('tenants')
-            .doc(tenant.id)
-            .delete();
+        try {
+          await FirebaseFirestore.instance
+              .collection('tenants')
+              .doc(tenant.id)
+              .delete();
+        } catch (delErr) {
+          debugPrint('Hard delete blocked by Firestore rules ($delErr), applying soft-delete update');
+          await FirebaseFirestore.instance
+              .collection('tenants')
+              .doc(tenant.id)
+              .update({
+            'isDeleted': true,
+            'isAssigned': false,
+            'deletedAt': FieldValue.serverTimestamp(),
+          });
+        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

@@ -604,10 +604,13 @@ class _ManagePaymentsScreenState extends State<ManagePaymentsScreen> {
           .doc(tenantId)
           .get(),
       builder: (context, tenantSnap) {
-        String tenantName = 'Loading...';
+        String tenantName = 'Resident';
         String tenantPhone = '';
         if (tenantSnap.hasData && tenantSnap.data != null && tenantSnap.data!.exists) {
           final tData = tenantSnap.data!.data() as Map<String, dynamic>?;
+          if (tData?['isDeleted'] == true) {
+            return _buildVacantFlatRow(flatNumber, defaultRent);
+          }
           tenantName = tData?['name'] ?? 'Resident';
           tenantPhone = tData?['phone'] ?? '';
         }
